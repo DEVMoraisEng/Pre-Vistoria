@@ -1,6 +1,6 @@
 // sw.js — Service Worker para Vistoria Morais Engenharia
 // Versão: incrementar aqui força atualização do cache em todos os dispositivos
-const CACHE = 'vistoria-morais-v5';   // v4 (04/12/26, nuvem): login do Acesso vencido leva ao login, não à cópia velha
+const CACHE = 'vistoria-morais-v6';   // v4 (04/12/26, nuvem): login do Acesso vencido leva ao login, não à cópia velha
 
 // Todos os arquivos que compõem o app
 const ARQUIVOS = [
@@ -38,7 +38,7 @@ self.addEventListener('fetch', e => {
     const copia = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./vistoria_reparo.html'));
     e.respondWith(new Promise(resolve => {
       const t = setTimeout(() => copia().then(r => { if (r) resolve(r); }), 4000);
-      fetch(e.request).then(r => { clearTimeout(t); resolve(r); }).catch(() => { clearTimeout(t); copia().then(r => resolve(r || Response.error())); });
+      fetch(new Request(e.request, { cache: 'no-cache' })).then(r => { clearTimeout(t); resolve(r); }).catch(() => { clearTimeout(t); copia().then(r => resolve(r || Response.error())); });
     }));
     return;
   }
