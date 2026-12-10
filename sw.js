@@ -1,6 +1,6 @@
 // sw.js — Service Worker para Vistoria Morais Engenharia
 // Versão: incrementar aqui força atualização do cache em todos os dispositivos
-const CACHE = 'vistoria-morais-v3';
+const CACHE = 'vistoria-morais-v6';   // v4 (04/12/26, nuvem): login do Acesso vencido leva ao login, não à cópia velha
 
 // Todos os arquivos que compõem o app
 const ARQUIVOS = [
@@ -32,6 +32,17 @@ self.addEventListener('fetch', e => {
   // Ignora requisições que não são GET
   if (e.request.method !== 'GET') return;
 
+  // NAVEGAÇÃO: rede primeiro. Com o login do Acesso vencido a rede responde redirecionamento e ele passa direto (a pessoa
+  // chega ao login); só falha de rede (ou rede parada por 4 s) abre a cópia guardada. O trabalho da pessoa fica no aparelho.
+  if (e.request.mode === 'navigate') {
+    const copia = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./vistoria_reparo.html'));
+    e.respondWith(new Promise(resolve => {
+      const t = setTimeout(() => copia().then(r => { if (r) resolve(r); }), 4000);
+      fetch(new Request(e.request, { cache: 'no-cache' })).then(r => { clearTimeout(t); resolve(r); }).catch(() => { clearTimeout(t); copia().then(r => resolve(r || Response.error())); });
+    }));
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request).then(cached => {
       if (cached) return cached; // Serve do cache (offline ou não)
@@ -39,7 +50,7 @@ self.addEventListener('fetch', e => {
       // Se não está no cache, tenta buscar na rede e armazena
       return fetch(e.request)
         .then(response => {
-          if (!response || response.status !== 200 || response.type !== 'basic') {
+          if (!response || response.status !== 200 || response.type !== 'basic' || response.redirected) {
             return response;
           }
           const responseClone = response.clone();
